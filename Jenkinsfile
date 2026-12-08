@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -10,10 +11,6 @@ pipeline {
         EKS_CLUSTER    = "my-eks-cluster"
     }
 
-    tools {
-        // Add 'maven' or 'nodejs' here if configured in Jenkins Tools
-    }
-
     stages {
         stage('1. Checkout') {
             steps {
@@ -23,8 +20,7 @@ pipeline {
 
         stage('2. Build') {
             steps {
-                echo 'Building application artifacts and running unit tests...'
-                // Replace with your stack's build command (e.g., mvn clean package -DskipTests)
+                echo 'Building application and running tests...'
                 sh 'npm install && npm test'
             }
         }
@@ -53,17 +49,17 @@ pipeline {
 
         stage('5. Trivy Security Scan') {
             steps {
-                echo 'Scanning Docker image for HIGH and CRITICAL vulnerabilities...'
-                // Set --exit-code 1 if you want the pipeline to fail on critical CVEs
+                echo 'Scanning Docker image...'
                 sh "trivy image --exit-code 0 --severity HIGH,CRITICAL --format table ${ECR_URI}:${IMAGE_TAG}"
             }
         }
 
         stage('6. Push Docker Image to ECR') {
             steps {
-                echo 'Authenticating with Amazon ECR and pushing image...'
+                echo 'Pushing image to Amazon ECR...'
                 sh """
                     aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+
                     docker push ${ECR_URI}:${IMAGE_TAG}
                     docker push ${ECR_URI}:latest
                 """
@@ -72,11 +68,14 @@ pipeline {
 
         stage('7. Deploy to EKS') {
             steps {
-                echo 'Updating kubeconfig and deploying to Amazon EKS...'
+                echo 'Deploying application to Amazon EKS...'
                 sh """
                     aws eks update-kubeconfig --region ${AWS_REGION} --name ${EKS_CLUSTER}
+
                     sed -i 's|IMAGE_PLACEHOLDER|${ECR_URI}:${IMAGE_TAG}|g' k8s/deployment.yaml
+
                     kubectl apply -f k8s/deployment.yaml
+
                     kubectl rollout status deployment/my-eks-app
                 """
             }
@@ -85,7 +84,6 @@ pipeline {
 
     post {
         always {
-            // Clean up local Docker images to prevent EC2 disk exhaustion
             sh "docker rmi ${ECR_URI}:${IMAGE_TAG} ${ECR_URI}:latest || true"
         }
     }
