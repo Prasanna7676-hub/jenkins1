@@ -3,8 +3,8 @@ pipeline {
     agent any
 
     environment {
-        AWS_REGION     = "us-east-1"
-        AWS_ACCOUNT_ID = "123456789012" // Replace with your AWS Account ID
+        AWS_REGION     = "ap-southeast-2a"
+        AWS_ACCOUNT_ID = 38025436667
         ECR_REPO_NAME  = "my-eks-app"
         ECR_URI        = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPO_NAME}"
         IMAGE_TAG      = "${BUILD_NUMBER}"
